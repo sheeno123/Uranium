@@ -34,7 +34,7 @@ public final class UraniumMixinPlugin implements IMixinConfigPlugin {
          states = ModuleStates.load(loader.getConfigDir().resolve("uranium.properties"), otherMods);
          report(states);
          if (otherMods.isInstalled("iris")) {
-            Uranium.LOGGER.warn("Uranium doesn't support Iris. Shader packs may look wrong.");
+            Uranium.LOGGER.warn("Distant land is hidden while a shader pack of Iris is on.");
          }
 
          Runtime.getRuntime().addShutdownHook(new Thread(UraniumMixinPlugin::lookForConflicts, "Uranium conflicts"));
