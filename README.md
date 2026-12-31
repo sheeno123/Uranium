@@ -1,5 +1,8 @@
 # Uranium
 
+> [!NOTE]
+> This is an unofficial fork of [zogey/Uranium](https://github.com/zogey/Uranium). [CHANGES.md](CHANGES.md) explains everything that is different here.
+
 [![Nightly](https://github.com/zogey/Uranium/actions/workflows/nightly.yml/badge.svg?branch=nightly)](https://github.com/zogey/Uranium/actions/workflows/nightly.yml)
 
 One mod for performance on Minecraft 26.4.1 Fabric. You usually need like ten different mods to get good FPS because each one only fixes its own part, so we are putting all of that in Uranium and it should still feel like vanilla when you play.
