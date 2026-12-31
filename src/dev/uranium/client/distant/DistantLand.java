@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.uranium.Uranium;
+import dev.uranium.client.ShaderPack;
 import dev.uranium.client.developer.Testing;
 import dev.uranium.client.sky.Fog;
 import dev.uranium.client.sky.SkyBehindLand;
@@ -138,6 +139,8 @@ public final class DistantLand {
    private final @Nullable CompletableFuture<@Nullable LandPrograms> programs;
    private @Nullable LandCard card;
    private @Nullable DistantGpuCuller gpuCuller;
+   private @Nullable HiddenLand hidden;
+   private final Matrix4f shownWith = new Matrix4f();
    private long chosenVersion;
    private int maxChosenQuads;
    private final LandMemory memory = new LandMemory(
@@ -244,6 +247,7 @@ public final class DistantLand {
       this.workers = new LandWorkers(seed == null ? null : seed.source(), seed == null ? null : seed.plants(), known, this.palette, THREADS);
       this.programs = seed == null ? null : seed.programs();
       this.gpuCuller = DistantGpuCuller.tryCreate();
+      this.hidden = HiddenLand.tryCreate();
    }
 
    public static boolean isShown() {
@@ -271,7 +275,10 @@ public final class DistantLand {
          }
       }
 
-      if (on && !broken && level != null && level != withoutLand) {
+      if (ShaderPack.isOn()) {
+         // shortcut: packs draw into pictures of their own that our shaders don't know. Teach them that before land is shown with a pack
+         close();
+      } else if (on && !broken && level != null && level != withoutLand) {
          BlockStateModelSet models = minecraft.getModelManager().getBlockStateModelSet();
          if (current != null && (current.level != level || current.models != models)) {
             close();
@@ -295,14 +302,42 @@ public final class DistantLand {
       }
    }
 
+   /** Whether a loading screen stays for this land just now. The world is paused for it, the land isn't. */
+   private static volatile boolean awaited;
+
+   public static boolean isAwaited() {
+      return awaited;
+   }
+
+   public static void await(boolean isAwaited) {
+      awaited = isAwaited;
+   }
+
+   /** Whether a loading screen should stay because the land isn't there yet. Only where the world can pause for it. */
+   public static boolean isComing() {
+      Minecraft game = Minecraft.getInstance();
+      IntegratedServer server = game.getSingleplayerServer();
+      if (!isAvailable() || !on || broken || !USE_SEED || ShaderPack.isOn() || server == null || server.isPublished() || game.level == null || !hasLand(game.level.dimensionType())) {
+         return false;
+      }
+
+      return current == null || current.level != game.level || !current.complete || current.missingInView > 0 || current.workers.left() > 0;
+   }
+
+   /** From 0 to 1, how much of it is there. */
+   public static double share() {
+      return current == null ? 0.0 : (double)current.pieces.size() / Math.max(1, current.pieces.size() + current.workers.left());
+   }
+
    public static void afterFrame() {
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.level == null) {
+         awaited = false;
       }
 
       if ((current != null || withoutLand != null) && minecraft.level == null) {
          close();
-      } else if (current != null && minecraft.isPaused()) {
+      } else if (current != null && minecraft.isPaused() && !awaited) {
          current.workers.hurry(false);
          current.workers.allow(0);
       }
@@ -310,7 +345,8 @@ public final class DistantLand {
       LandSeed seed = LandSeed.next();
       if (seed != null || early != null) {
          IntegratedServer server = minecraft.getSingleplayerServer();
-         if (early != null && (server != early.seed.level().getServer() || !on || broken)) {
+         // Nobody sees it with a shader pack, and nobody else would stop it.
+         if (early != null && (server != early.seed.level().getServer() || !on || broken || ShaderPack.isOn())) {
             early.stop();
             early = null;
          }
@@ -318,7 +354,7 @@ public final class DistantLand {
          if (server == null) {
             LandSeed.forget();
          } else {
-            if (seed != null && seed.start() != null && early == null && current == null && on && !broken) {
+            if (seed != null && seed.start() != null && early == null && current == null && on && !broken && !ShaderPack.isOn()) {
                ServerLevel level = seed.level();
                KnownLand known = known(minecraft, level.dimension(), level, level.registryAccess());
                early = new DistantLand(LandSeed.find(level), known, minecraft.getModelManager().getBlockStateModelSet());
@@ -421,6 +457,11 @@ public final class DistantLand {
          this.gpuCuller = null;
       }
 
+      if (this.hidden != null) {
+         this.hidden.close();
+         this.hidden = null;
+      }
+
       if (this.explorer != null) {
          this.explorer.close();
       } else {
@@ -482,7 +523,7 @@ public final class DistantLand {
       }
 
       if (this.card != null) {
-         this.card.work(LandCard.share(this.missingInView > 0, this.simpleInView > 0 || this.stage != null && this.stage.tier <= 1), maySubmit, this.complete);
+         this.card.work(LandCard.share(awaited || this.missingInView > 0, this.simpleInView > 0 || this.stage != null && this.stage.tier <= 1), maySubmit, this.complete);
          if (maySubmit) {
             this.workers.wake();
          }
@@ -517,7 +558,7 @@ public final class DistantLand {
    }
 
    private void frame(@Nullable ViewArea area, ObjectArrayList<RenderSection> visible, CameraRenderState camera, int viewDistance) {
-      boolean paused = Minecraft.getInstance().isPaused();
+      boolean paused = Minecraft.getInstance().isPaused() && !awaited;
       Runtime runtime = Runtime.getRuntime();
       long maxHeap = runtime.maxMemory();
       long usedHeap = LandHeap.used();
@@ -583,6 +624,7 @@ public final class DistantLand {
             double allPlain = 0.87 * Math.abs(camera.projectionMatrix.m11()) * Minecraft.getInstance().getWindow().getHeight() / 2.0;
             this.gpuCuller.prepareFrame(this.chosen, this.changes.leaving(), this.order, this.changes.isBusy(), this.chosenVersion, this.real, camera, this.level, allReal, allPlain, this.memory, matrix);
          } else {
+            this.shownWith.set(matrix.matrix());
             this.chooseDraws(camera);
             most = Math.max(Math.max(this.plain.most(), this.holes.most()), Math.max(this.far.most(), Math.max(this.water.most(), this.waterHoles.most())));
             if (most == 0) {
@@ -683,10 +725,11 @@ public final class DistantLand {
          }
 
          GivingWay.Rule rule = GivingWay.Rule.here(SERVER_FIRST, FixedTrees.isActive());
-         boolean givesWay = rule != GivingWay.Rule.NONE && this.givesWay(rule);
-         this.workers.hurry(ServerFirst.mayHurry(!pressured && (!this.complete || this.missingInView > HURRY), givesWay));
+         boolean givesWay = !awaited && rule != GivingWay.Rule.NONE && this.givesWay(rule);
+         // With real trees at once a flight always leaves many missing. In a hurry for so long they took the processor from the real chunks: 120 to 160 of those were missing at 80 blocks a second, now 1.
+         this.workers.hurry(ServerFirst.mayHurry(!pressured && (!this.complete || !LandChoice.ONCE && this.missingInView > HURRY), givesWay));
          int wanted = Workload.limit(
-            now - this.busyAt >= 500L ? (this.missingInView > 0 ? THREADS : CALM_THREADS) : (this.missingInView == 0 && this.finished ? 1 : FIRST_THREADS)
+            awaited ? THREADS : now - this.busyAt >= 500L ? (this.missingInView > 0 ? THREADS : CALM_THREADS) : (this.missingInView == 0 && this.finished ? 1 : FIRST_THREADS)
          );
          this.workers.allow(LandWorkers.heapThreadCap(GivingWay.threads(rule, wanted, givesWay, Runtime.getRuntime().availableProcessors()), usedHeap, maxHeap));
       }
@@ -833,7 +876,7 @@ public final class DistantLand {
          if (i > 0) {
             long spent = System.nanoTime() - start;
             // Once there is land everywhere, taking in finer land must not be felt.
-            if (spent >= (this.complete ? 1000000L : 6000000L) || i >= 16 && spent >= 1500000L) {
+            if (spent >= (this.complete && !awaited ? 1000000L : 6000000L) || !awaited && i >= 16 && spent >= 1500000L) {
                return;
             }
          }
@@ -1220,7 +1263,7 @@ public final class DistantLand {
                this.seed == null ? 0.0 : 1.25 * plants(camera),
                now
             );
-            this.lists = this.lists == null && this.seed != null && LandPlants.hasExact(0) ? ExactLists.NONE : this.lists;
+            this.lists = this.lists == null && this.seed != null && LandPlants.hasExact(0) && (!LandChoice.ONCE || UltraTrees.works()) ? ExactLists.NONE : this.lists;
             choice.near = this.pause.isOn() ? null : choice.near;
             choice.lists = this.lists;
             choice.stage = this.stage;
@@ -1376,6 +1419,9 @@ public final class DistantLand {
       double allPlain = 0.87 * Math.abs(camera.projectionMatrix.m11()) * Minecraft.getInstance().getWindow().getHeight() / 2.0;
       Vector3f ahead = new Vector3f(0.0F, 0.0F, -1.0F).rotate(camera.orientation);
       int ended = 0;
+      if (this.hidden != null) {
+         this.hidden.begin();
+      }
 
       for (int place = 0; place < size; place++) {
          if (order.isInView(place)) {
@@ -1400,6 +1446,10 @@ public final class DistantLand {
                int covers = far ? 0 : this.real.covers(piece.key, false, 0);
                if (covers != 2) {
                   this.drawn[place] = covers == 0;
+                  if (this.hidden != null && this.hidden.hides(piece, camera.pos)) {
+                     continue;
+                  }
+
                   boolean seam = covers == 1 || !far && shape.seams() > 0 && this.real.covers(piece.key, false, 1) > 0;
                   LandDraws draws = this.plain;
                   if (covers != 0 || shape.hasHangings() && order.near[place] < SHAPES * allPlain) {
@@ -1457,6 +1507,10 @@ public final class DistantLand {
                   current.draw(pass, fog, current.plain, LandPipelines.Kind.PLAIN);
                   current.draw(pass, fog, current.holes, LandPipelines.Kind.HOLE);
                   current.draw(pass, fog, current.far, LandPipelines.Kind.FAR);
+                  if (current.hidden != null && !broken) {
+                     current.hidden.ask(current.shownWith);
+                  }
+
                   current.draw(pass, fog, current.water, LandPipelines.Kind.water(false));
                   current.draw(pass, fog, current.waterHoles, LandPipelines.Kind.water(true));
                }

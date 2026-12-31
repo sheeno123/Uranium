@@ -127,6 +127,11 @@ final class LandChoice implements LandView.Visitor {
    long[] keys = new long[0];
    /** So many of them, from the first on, are missing in the picture, or coarse land in it waits for them. */
    int first;
+   /**
+    * Each piece is made once, with the trees that it keeps: until it is finished, the coarser one stays in its place. So there are no guessed pieces, none that grow alone and are repaired
+    * later, and no TreeStages.
+    */
+   static final boolean ONCE = UraniumMixinPlugin.states().isOn("distant.trees_at_once");
    final BitSet quick = new BitSet();
    /** Which of the keys get their small plants in their real shape. */
    final BitSet planted = new BitSet();
@@ -976,7 +981,7 @@ final class LandChoice implements LandView.Visitor {
       for (int i = 0; i < codes.length; i++) {
          this.keys[i] = this.missing.getLong((int)codes[codes.length - 1 - i]);
          // Its quick version would have no trees, and nobody may see that there.
-         this.quick.set(i, !(this.near != null && this.near.real().contains(this.keys[i])) && this.closeInView > MANY && !LandPrograms.isFar(LandView.level(this.keys[i])));
+         this.quick.set(i, !(this.near != null && this.near.real().contains(this.keys[i])) && !ONCE && this.closeInView > MANY && !LandPrograms.isFar(LandView.level(this.keys[i])));
       }
 
       this.first = codes.length;
@@ -1017,7 +1022,7 @@ final class LandChoice implements LandView.Visitor {
 
       for (int i = asideCodes.length - 1; i >= 0; i--) {
          this.keys[at] = this.missing.getLong((int)asideCodes[i]);
-         this.quick.set(at, !(this.near != null && this.near.real().contains(this.keys[at])) && this.closeInView > MANY && !LandPrograms.isFar(LandView.level(this.keys[at])));
+         this.quick.set(at, !(this.near != null && this.near.real().contains(this.keys[at])) && !ONCE && this.closeInView > MANY && !LandPrograms.isFar(LandView.level(this.keys[at])));
          at++;
       }
 

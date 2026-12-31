@@ -319,7 +319,7 @@ final class LandWorkers {
 
    /** Whether the trees of a piece that is begun now grow without those of its neighbors, as long as isAgain doesn't say that it is made for them. Its crowns can end at its border then, so it is made again, see LandChoice. */
    static boolean growsAlone(boolean isWhole, boolean isAgain) {
-      return !isWhole && !isAgain;
+      return !LandChoice.ONCE && !isWhole && !isAgain;
    }
 
    /** Made only so that its crowns get whole, while other land isn't finished yet. Not by isEarly: a piece that nobody waits for any more keeps that when it leaves the picture. */
@@ -408,7 +408,7 @@ final class LandWorkers {
     * missing. Otherwise a jump or a turn took many times as long whenever the land from before still counted as settled.
     */
    private boolean lacksLists(LandTile tile) {
-      return this.plants != null && isLong(tile) && LandPlants.canShare(tile.level) && !this.plants.hasLists(tile);
+      return !LandChoice.ONCE && this.plants != null && isLong(tile) && LandPlants.canShare(tile.level) && !this.plants.hasLists(tile);
    }
 
    /** The count of those that are asked for, to which this piece belongs. */
@@ -452,7 +452,7 @@ final class LandWorkers {
                if (tile.isNear) {
                   tile.withoutTrees |= !tile.stands && this.lacksLists(tile);
                } else {
-                  tile.isAlone = !tile.stands;
+                  tile.isAlone = !tile.stands && !LandChoice.ONCE;
                }
             }
 
@@ -918,7 +918,7 @@ final class LandWorkers {
     * land is missing they grow alone and wait for nothing. Then 16 are too few at 30 frames a second, where an answer takes 100 ms and most threads have nothing to do.
     */
    private int mostLong() {
-      return !this.isSettled && this.hasIdleThreads() ? MOST_LONG_ALONE : MOST_LONG;
+      return DistantLand.isAwaited() || !this.isSettled && this.hasIdleThreads() ? MOST_LONG_ALONE : MOST_LONG;
    }
 
    private boolean hasIdleThreads() {
@@ -1090,7 +1090,7 @@ final class LandWorkers {
             // What stands there with whole crowns stays until the new one has whole ones too, whatever that is made for.
             tile.stands = !isFirst && this.whole.contains(key);
             boolean isForBuilding = !isFirst && this.building.contains(key);
-            boolean isExact = !isFirst && this.exact.contains(key);
+            boolean isExact = LandChoice.ONCE || !isFirst && this.exact.contains(key);
             // One that is made for its building doesn't wait for lists as well, unless its crowns are whole already. With fixed trees it keeps the trees that it has, or they would be cut again.
             tile.isAlone = !tile.stands && !isExact && !(isForBuilding && tile.exactLists != null) && growsAlone(isWhole, this.hasView && this.wish.lonely.contains(key)) || isFirst && this.lacksLists(tile);
             tile.isForCrowns = !isWhole && !tile.isAlone && !tile.stands && !isForBuilding && !isExact;
@@ -1172,7 +1172,7 @@ final class LandWorkers {
          }
 
          long start = System.nanoTime();
-         if (right && tile.isFirst && this.plants.lacksBuildings(tile)) {
+         if (right && tile.isFirst && !LandChoice.ONCE && this.plants.lacksBuildings(tile)) {
             // Missing in the picture: rather with trees of its own now, and once more with those of the lists when nothing is missing any more.
             hurry(tile);
          }

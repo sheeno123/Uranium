@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.chunk.CompiledSectionMesh;
@@ -29,6 +31,11 @@ final class RealChunks {
    private static final int FRAMES_BETWEEN_CLEANING = 20;
    private static final int MEASURED_PER_FRAME = 16;
    private static final byte UNKNOWN = -128;
+   /** Draws its own sections, so the game's lists of them stay empty. */
+   private static final boolean SODIUM = FabricLoader.getInstance().isModLoaded("sodium");
+   private static final int ASKED_AT_ONCE = 96;
+   private static final long MILLIS_BETWEEN_ASKING = 16L;
+   private static final long MILLIS_FOR_GROUND = 1000L;
    private final int[] drawn = new int[16384];
    private final int[] built = new int[16384];
    private final boolean[] seen = new boolean[16384];
@@ -46,6 +53,13 @@ final class RealChunks {
    private int bottom;
    private int untilCleaning;
    private int next;
+   /** Chunks with water on top. That hides the ground below it from far away. */
+   private final boolean[] wet = new boolean[16384];
+   private final long[] waiting = new long[16384];
+   private final BlockPos.MutableBlockPos asked = new BlockPos.MutableBlockPos();
+   private Vec3 lastCamera = Vec3.ZERO;
+   private long askedAt;
+   private int nextAsked;
 
    RealChunks() {
       Arrays.fill(this.lowest, (short)-128);
@@ -143,6 +157,11 @@ final class RealChunks {
          this.measureSome(level, area);
       }
 
+      if (SODIUM) {
+         this.ask(level, camera);
+         return;
+      }
+
       for (int i = 0; i < this.touched.size(); i++) {
          int index = this.touched.getInt(i);
          this.drawn[index] = 0;
@@ -172,6 +191,84 @@ final class RealChunks {
          int index = this.touched.getInt(ix);
          this.drawn[index] = this.complete(level, index, sight, camera);
       }
+   }
+
+   /** Sodium only tells about one section at a time, so some chunks have their turn now and the others soon. */
+   private void ask(ClientLevel level, Vec3 camera) {
+      long now = Util.getMillis();
+      if (now - this.askedAt < MILLIS_BETWEEN_ASKING) {
+         return;
+      }
+
+      this.askedAt = now;
+      int side = 2 * this.radius + 1;
+      // how far the camera gets until every chunk had its turn. Less than that and there would be gaps at the edge
+      double margin = Math.clamp(camera.distanceTo(this.lastCamera) * (side * side / ASKED_AT_ONCE + 1), 0.01, 1.0);
+      this.lastCamera = camera;
+
+      for (int i = 0; i < Math.min(ASKED_AT_ONCE, side * side); i++) {
+         this.nextAsked = (this.nextAsked + 1) % (side * side);
+         int x = this.centerX - this.radius + this.nextAsked % side;
+         int z = this.centerZ - this.radius + this.nextAsked / side;
+         LevelChunk chunk = isWithin(camera, x, z, this.radius * 16 - margin) ? chunk(level, x, z) : null;
+         this.show(index(x, z), chunk == null ? 0 : this.sections(level, chunk, x, z, camera));
+      }
+   }
+
+   /** Sodium draws a circle of chunks, and adds a block on every side for models that stick out. */
+   private static boolean isWithin(Vec3 camera, int x, int z, double most) {
+      double awayX = camera.x - Math.clamp(camera.x, (x << 4) - 1.0, (x << 4) + 17.0);
+      double awayZ = camera.z - Math.clamp(camera.z, (z << 4) - 1.0, (z << 4) + 17.0);
+      return awayX * awayX + awayZ * awayZ < most * most;
+   }
+
+   private void show(int index, int sections) {
+      if (sections != 0 && this.drawn[index] == 0) {
+         this.touched.add(index);
+      } else if (sections == 0 && this.drawn[index] != 0) {
+         this.touched.rem(index);
+         this.since[index] = 0L;
+      }
+
+      this.drawn[index] = sections;
+      this.built[index] = sections == WHOLE ? WHOLE : 0;
+   }
+
+   private int sections(ClientLevel level, LevelChunk chunk, int x, int z, Vec3 camera) {
+      int index = index(x, z);
+      if (this.lowest[index] == UNKNOWN) {
+         this.measure(level, chunk, x, z);
+      }
+
+      int start = this.start[index] = this.start(level, index);
+      int around = SectionPos.blockToSectionCoord(camera.y) - this.bottom;
+      int bits = 0;
+      boolean some = false;
+      boolean whole = this.lowest[index] >= start;
+      boolean ground = true;
+
+      for (int section = start; section < Math.min(start + 32, chunk.getSectionsCount()); section++) {
+         boolean air = chunk.getSection(section).hasOnlyAir();
+         boolean ready = !air
+            && Math.abs(section - around) <= this.radius
+            && Minecraft.getInstance().levelRenderer.isSectionCompiledAndVisible(this.asked.set(x << 4, section + this.bottom << 4, z << 4), 0L);
+         bits |= air || ready ? bit(section - start) : 0;
+         some |= ready;
+         ground &= air || ready || section < this.lowest[index] || section > this.highest[index];
+      }
+
+      if (this.wet[index] && some && !ground) {
+         // Sodium never builds ground it thinks nobody can see, like the bottom of a trench, and has built the rest by then
+         long now = Util.getMillis();
+         this.waiting[index] = this.waiting[index] == 0L ? now : this.waiting[index];
+         ground = now - this.waiting[index] > MILLIS_FOR_GROUND;
+      } else {
+         this.waiting[index] = 0L;
+      }
+
+      whole &= ground;
+      // distant water hides the ground below it, so there is nothing to show while only the ground is missing
+      return !some || this.wet[index] && !whole ? 0 : (whole ? WHOLE : (bits == WHOLE ? -2 : bits));
    }
 
    /** After update: which chunks are so new that the land stays in some of their pixels. For this many hundredths of a second, 0 for none. */
@@ -262,6 +359,10 @@ final class RealChunks {
          if (chunk != null) {
             this.measure(level, chunk, x, z);
             int index = index(x, z);
+            if (SODIUM) {
+               continue;
+            }
+
             this.built[index] = this.isBuilt(area, chunk, x, z) ? -1 : 0;
             if (this.built[index] != 0 && this.since[index] == 0L) {
                this.since[index] = Util.getMillis();
@@ -273,10 +374,13 @@ final class RealChunks {
    private void measure(ClientLevel level, LevelChunk chunk, int x, int z) {
       int lowest = Integer.MAX_VALUE;
       int highest = Integer.MIN_VALUE;
+      boolean wet = false;
 
       for (int i = 0; i < 256; i++) {
          int height = chunk.getHeight(Types.WORLD_SURFACE, i & 15, i >> 4);
-         lowest = Math.min(lowest, bed(chunk, i & 15, i >> 4, height));
+         int bed = bed(chunk, i & 15, i >> 4, height);
+         wet |= bed != height;
+         lowest = Math.min(lowest, bed);
          highest = Math.max(highest, height);
       }
 
@@ -294,6 +398,7 @@ final class RealChunks {
 
       int most = chunk.getSectionsCount() - 1;
       int index = index(x, z);
+      this.wet[index] = wet;
       this.lowest[index] = (short)Math.clamp(SectionPos.blockToSectionCoord(lowest) - this.bottom, 0, most);
       this.highest[index] = (short)Math.clamp(SectionPos.blockToSectionCoord(highest) - this.bottom, this.lowest[index], most);
    }
@@ -383,6 +488,10 @@ final class RealChunks {
             int index = index(this.centerX + x, this.centerZ + z);
             if (this.lowest[index] != -128 && (Math.max(Math.abs(x), Math.abs(z)) > this.reach() || chunk(level, this.centerX + x, this.centerZ + z) == null)) {
                this.lowest[index] = -128;
+               if (SODIUM) {
+                  this.show(index, 0);
+               }
+
                this.built[index] = 0;
                this.since[index] = 0L;
             }
