@@ -779,10 +779,8 @@ public final class Modules {
          "Distant land",
          "Lets you switch on land far beyond the loaded chunks, under Quality in the video settings.",
          "While it is switched off, nothing looks different and nothing is slower. Real chunks always stay as they are.",
-         "sodium",
          "nvidium",
          "vulkanmod",
-         "iris",
          "distanthorizons",
          "voxy"
       );
@@ -827,6 +825,24 @@ public final class Modules {
          "Distant land, whole trees",
          "Lets each tree of distant land grow only once. Every tile that it reaches shows the same one, close by and far away, so crowns are no longer cut where two tiles meet and trees no longer jump when you come closer. After joining, the land comes first and these trees a little later.",
          "The trees are other ones than before, as far away from the real ones as those. Real chunks stay as they are."
+      );
+      add(
+         "distant.hidden_land",
+         "Distant land, nothing behind hills",
+         "On OpenGL the graphics card says which pieces of distant land are behind something, real chunks too, and those aren't drawn. On Vulkan distant land does that in another way already.",
+         "The answer is up to four frames old. A piece that comes out from behind a hill in a very quick turn can be missing for so long."
+      );
+      add(
+         "distant.trees_at_once",
+         "Distant land, trees right from the start",
+         "Finer pieces of distant land come with their real trees at once. Without this many show guessed trees first, and those change into others while you look. Right after a flight 1 % of the picture was still wrong instead of 11 %.",
+         "Until a finer piece is finished, the coarser one stays in its place. In a very fast flight more of them are still missing than without this."
+      );
+      add(
+         "distant.loading",
+         "Distant land, there when you join",
+         "The loading screen of a single player world stays until distant land is finished all around you, and the world is paused for so long. Nobody has to watch it appear.",
+         "Joining a world takes longer, by a minute at most. What isn't there by then comes while you play."
       );
       add(
          "distant.server_first",
