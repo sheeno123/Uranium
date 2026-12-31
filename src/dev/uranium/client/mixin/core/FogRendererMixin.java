@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Applied late, so that nothing brings the fog back after it has been taken away. */
-@Mixin(value = FogRenderer.class, priority = 1500)
+/** After distant land has moved the fog, and before Sodium copies the values at the end of the same method. */
+@Mixin(value = FogRenderer.class, priority = 600)
 abstract class FogRendererMixin {
 	@Inject(method = "setupFog", at = @At("RETURN"))
 	private void uranium$clearFog(Camera camera, int viewDistance, DeltaTracker deltaTracker, float darkenWorldAmount, ClientLevel level, boolean bossFog,
