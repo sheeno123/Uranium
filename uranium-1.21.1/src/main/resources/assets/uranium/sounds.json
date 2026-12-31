@@ -1,0 +1,170 @@
+{
+  "ui.hover": {
+    "sounds": [
+      {
+        "name": "uranium:ui/hover",
+        "stream": false
+      }
+    ]
+  },
+  "ui.on": {
+    "sounds": [
+      {
+        "name": "uranium:ui/on",
+        "stream": false
+      }
+    ]
+  },
+  "ui.off": {
+    "sounds": [
+      {
+        "name": "uranium:ui/off",
+        "stream": false
+      }
+    ]
+  },
+  "ui.cycle": {
+    "sounds": [
+      {
+        "name": "uranium:ui/cycle",
+        "stream": false
+      }
+    ]
+  },
+  "ui.open": {
+    "sounds": [
+      {
+        "name": "uranium:ui/open",
+        "stream": false
+      }
+    ]
+  },
+  "ui.back": {
+    "sounds": [
+      {
+        "name": "uranium:ui/back",
+        "stream": false
+      }
+    ]
+  },
+  "ui.press": {
+    "sounds": [
+      {
+        "name": "uranium:ui/press",
+        "stream": false
+      }
+    ]
+  },
+  "ui.listen": {
+    "sounds": [
+      {
+        "name": "uranium:ui/listen",
+        "stream": false
+      }
+    ]
+  },
+  "ui.error": {
+    "sounds": [
+      {
+        "name": "uranium:ui/error",
+        "stream": false
+      }
+    ]
+  },
+  "ui.wear": {
+    "sounds": [
+      {
+        "name": "uranium:ui/wear",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_0": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_0",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_1": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_1",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_2": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_2",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_3": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_3",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_4": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_4",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_5": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_5",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_6": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_6",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_7": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_7",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_8": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_8",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_9": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_9",
+        "stream": false
+      }
+    ]
+  },
+  "ui.slide_10": {
+    "sounds": [
+      {
+        "name": "uranium:ui/slide_10",
+        "stream": false
+      }
+    ]
+  }
+}

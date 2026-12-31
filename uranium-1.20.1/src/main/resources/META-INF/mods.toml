@@ -1,0 +1,18 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="LGPL-3.0-only"
+
+[[mods]]
+modId="uranium"
+version="0.1.2+test5"
+displayName="Uranium"
+logoFile="icon.png"
+displayTest="IGNORE_ALL_VERSION"
+description="One performance mod. Vanilla behaviour, less waiting. Unofficial backport to 1.20.1."
+
+[[dependencies.uranium]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"

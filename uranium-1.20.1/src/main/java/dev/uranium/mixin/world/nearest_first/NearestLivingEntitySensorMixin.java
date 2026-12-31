@@ -1,0 +1,23 @@
+package dev.uranium.mixin.world.nearest_first;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
+import dev.uranium.world.NearestFirst;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.sensing.NearestLivingEntitySensor;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(NearestLivingEntitySensor.class)
+abstract class NearestLivingEntitySensorMixin {
+   @WrapOperation(
+      method = "doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
+      at = @At(value = "INVOKE", target = "Ljava/util/List;sort(Ljava/util/Comparator;)V")
+   )
+   private void uranium$sort(List<LivingEntity> found, Comparator<LivingEntity> byDistance, Operation<Void> original, @Local(argsOnly = true) LivingEntity body) {
+      NearestFirst.sort(found, body);
+   }
+}

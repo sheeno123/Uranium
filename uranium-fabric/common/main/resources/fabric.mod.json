@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "uranium",
+	"version": "0.1.2+test5",
+	"name": "Uranium",
+	"description": "One performance mod. Vanilla behaviour, less waiting. Unofficial backport to ${game}.",
+	"license": "LGPL-3.0-only",
+	"icon": "icon.png",
+	"environment": "*",
+	"entrypoints": { "client": ["dev.uranium.client.UraniumClient"] },
+	"mixins": [
+		"uranium.mixins.json",
+		{ "config": "uranium.client.mixins.json", "environment": "client" },
+		{ "config": "uranium.fabric.mixins.json", "environment": "client" }
+	],
+	"accessWidener": "uranium.accesswidener",
+	"depends": { "fabricloader": ">=0.16.0", "minecraft": "${game}", "java": ">=${java}", "fabric-api": "*" },
+	"breaks": { "vulkanmod": "*" }
+}

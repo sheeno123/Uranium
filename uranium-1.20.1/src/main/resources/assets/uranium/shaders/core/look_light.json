@@ -1,0 +1,23 @@
+{
+	"vertex": "uranium:look_light",
+	"fragment": "uranium:look_light",
+	"attributes": ["Position"],
+	"samplers": [
+		{ "name": "Sampler0" },
+		{ "name": "Sampler1" },
+		{ "name": "Sampler2" }
+	],
+	"uniforms": [
+		{ "name": "Flip", "type": "float", "count": 1, "values": [0] },
+		{ "name": "FromScreen", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+		{ "name": "Camera", "type": "float", "count": 3, "values": [0, 0, 0] },
+		{ "name": "ToLight", "type": "float", "count": 3, "values": [0, 1, 0] },
+		{ "name": "Direct", "type": "float", "count": 3, "values": [1, 1, 1] },
+		{ "name": "Ambient", "type": "float", "count": 3, "values": [1, 1, 1] },
+		{ "name": "Zenith", "type": "float", "count": 3, "values": [0, 0, 0] },
+		{ "name": "Horizon", "type": "float", "count": 3, "values": [0, 0, 0] },
+		{ "name": "Fade", "type": "float", "count": 2, "values": [0, 1] },
+		{ "name": "Clouds", "type": "float", "count": 1, "values": [0] },
+		{ "name": "Seconds", "type": "float", "count": 1, "values": [0] }
+	]
+}

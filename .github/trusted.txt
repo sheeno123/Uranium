@@ -1,6 +1,0 @@
-# Who may approve issues for work. One line each: <numeric GitHub ID> <login>
-# Only the number counts, because a login can be taken by somebody else after a rename.
-# Find it with: gh api users/<login> --jq .id
-66506910 zogey
-149763501 realsebyake
-83465599 AlternativeLua

@@ -1,0 +1,8 @@
+{
+	"schemaVersion": 1,
+	"id": "uranium_selftest",
+	"version": "1",
+	"environment": "client",
+	"entrypoints": { "client": ["dev.uranium.selftest.Start"] },
+	"mixins": ["uranium_selftest.mixins.json"]
+}

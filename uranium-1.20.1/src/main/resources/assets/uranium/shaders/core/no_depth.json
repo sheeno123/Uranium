@@ -1,0 +1,9 @@
+{
+	"vertex": "uranium:no_depth",
+	"fragment": "uranium:no_depth",
+	"attributes": ["Position"],
+	"samplers": [],
+	"uniforms": [
+		{ "name": "ColorModulator", "type": "float", "count": 4, "values": [1, 1, 1, 1] }
+	]
+}

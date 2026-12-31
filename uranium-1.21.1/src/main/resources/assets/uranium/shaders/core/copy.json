@@ -1,0 +1,1 @@
+{ "blend": { "func": "add", "srcrgb": "1", "dstrgb": "0" }, "vertex": "uranium:screen", "fragment": "uranium:copy", "attributes": ["Position"], "samplers": [{ "name": "Sampler0" }], "uniforms": [{ "name": "Flip", "type": "float", "count": 1, "values": [0] }] }

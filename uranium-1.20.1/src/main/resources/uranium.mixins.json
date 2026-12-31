@@ -1,0 +1,40 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "dev.uranium.mixin",
+	"plugin": "dev.uranium.module.UraniumMixinPlugin",
+	"compatibilityLevel": "JAVA_17",
+	"refmap": "uranium.refmap.json",
+	"mixins": [
+		"generation.biome_search.ParameterListMixin",
+		"threads.order.UtilMixin",
+		"threads.startup.CrashReportMixin",
+		"world.block_collisions.BlockCollisionsMixin",
+		"world.block_collisions.LevelChunkSectionMixin",
+		"world.brains.BrainMixin",
+		"world.brains.GateBehaviorMixin",
+		"world.chunk_heights.ChunkAccessMixin",
+		"world.chunk_search.ServerChunkCacheMixin",
+		"world.closing.EntityStorageMixin",
+		"world.entity_lookup.EntitySectionMixin",
+		"world.entity_lookup.EntitySectionStorageMixin",
+		"world.light_copies.BlockLightSectionStorageMixin",
+		"world.light_copies.SkyLightSectionStorageMixin",
+		"world.nearest_first.NearestItemSensorMixin",
+		"world.nearest_first.NearestLivingEntitySensorMixin",
+		"world.planned_ticks.LevelTicksMixin",
+		"world.planned_ticks.ServerLevelMixin",
+		"world.point_search.PoiManagerMixin",
+		"world.point_search.SectionStorageMixin",
+		"world.pushing.LivingEntityMixin",
+		"world.random_ticks.LevelChunkMixin",
+		"world.random_ticks.LevelChunkSectionMixin",
+		"world.random_ticks.ServerLevelMixin",
+		"world.sky_sources.ChunkSkyLightSourcesMixin",
+		"world.solid_mobs.EntitySectionMixin",
+		"world.solid_mobs.LevelMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

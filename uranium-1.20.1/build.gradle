@@ -1,0 +1,66 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
+
+version = '1.20.1-0.1.2+test5'
+group = 'dev.uranium'
+
+jarJar.enable()
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            mods { uranium { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+mixin {
+    add sourceSets.main, 'uranium.refmap.json'
+    config 'uranium.mixins.json'
+    config 'uranium.client.mixins.json'
+}
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.10'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    compileOnly annotationProcessor('io.github.llamalad7:mixinextras-common:0.4.1')
+    implementation(jarJar('io.github.llamalad7:mixinextras-forge:0.4.1')) { jarJar.ranged(it, '[0.4.1,)') }
+}
+
+// VulkanMod only knows its own include files, so ours goes into the shaders here
+processResources {
+    def look = file('src/main/resources/assets/uranium/shaders/include/look.glsl').text.replace('#version 150', '')
+    def land = file('src/main/resources/assets/uranium/shaders/include/distant_land.glsl').text.replace('#moj_import <uranium:look.glsl>', look)
+        .replace('#moj_import <uranium:land_paint.glsl>', file('src/main/resources/assets/uranium/shaders/include/land_paint.glsl').text)
+    exclude '**/include/look.glsl', '**/include/distant_land.glsl'
+    filesMatching('assets/uranium/shaders/core/*.fsh') {
+        filter { it == '#moj_import <uranium:look.glsl>' ? look : it == '#moj_import <uranium:distant_land.glsl>' ? land : it }
+    }
+    inputs.property 'look', land
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+jar {
+    manifest { attributes 'MixinConfigs': 'uranium.mixins.json,uranium.client.mixins.json' }
+}
+
+// A second mod that tests the first one in the real game, see selftest.ps1
+tasks.register('selftestJar', Jar) {
+    archiveClassifier = 'selftest'
+    from sourceSets.test.output
+    finalizedBy 'reobfSelftestJar'
+}
+reobf { selftestJar {} }

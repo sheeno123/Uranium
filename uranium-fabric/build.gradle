@@ -1,0 +1,109 @@
+plugins { id 'fabric-loom' version '1.7.4' apply false }
+
+// Nothing of Uranium itself is here: it comes from the Forge and NeoForge projects next to this one, and only what a loader does is put in place of theirs.
+subprojects {
+    apply plugin: 'fabric-loom'
+    def game = project.name
+    def old = game == '1.20.1'
+    def theirs = file("${findProperty('forgeProjects')}/uranium-$game/src")
+    // VulkanMod and betterfpsdist are not part of this version
+    def unused = ['VboMixin', 'RendererMixin', 'WindowMixin', 'BetterFpsDistMixin']
+    def used = Collections.synchronizedSet(new HashSet())
+    def swaps = [
+        // the only game methods that are looked up by name while playing
+        ["\"${old ? 'm_5829_' : 'canBeCollidedWith'}\"".toString(), '"method_30948"'],
+        ["\"${old ? 'm_7337_' : 'canCollideWith'}\"".toString(), '"method_30949"'],
+        ["\"${old ? 'm_6249_' : 'getEntities'}\", Entity.class".toString(), '"method_8333", Entity.class'],
+        ['PartEntity<?> part : level', 'Entity part : level'],
+        // methods that Forge adds to the game. Without it, no picture has a stencil
+        ['sprite.getOriginalImage()', 'sprite.originalImage'],
+        ['mapping.getKey()', 'net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(mapping)'],
+        ['game.options.keyUse.getKey()', 'net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(game.options.keyUse)'],
+        ['world.isStencilEnabled() && !this.scene.isStencilEnabled()', 'false'],
+        ['this.scene.enableStencil();', ''],
+        ['level.getPartEntities()', 'dev.uranium.loader.Parts.of(level)'],
+        ['RegisterShadersEvent event', 'RegistrationContext event'],
+        ['event.registerShader(new ShaderInstance(event.getResourceProvider(), ', 'event.register('],
+        [', format), shader ->', ', format, shader ->'],
+        ['rows.add(this.link("uranium.options.mods", "fml.menu.mods", () -> new ModListScreen(this)));',
+         'if (dev.uranium.loader.ModList.hasScreen()) rows.add(this.link("uranium.options.mods", "modmenu.title", () -> dev.uranium.loader.ModList.screen(this)));'],
+    ] + (old ? [['isLoaded("embeddium")', 'isLoaded("sodium")'], ['"oculus"', '"iris"']] : [])
+    def port = { String line ->
+        if (line ==~ /import net\.(minecraftforge|neoforged)\..*/) {
+            def name = line.substring(line.lastIndexOf('.') + 1)
+            return name in ['Mod;', 'PartEntity;', 'ModListScreen;'] ? '' : name == 'RegisterShadersEvent;'
+                ? 'import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.RegistrationContext;' : 'import dev.uranium.loader.' + name
+        }
+        if (line.startsWith('@Mod(')) return ''
+        swaps.each { if (line.contains(it[0])) { used.add(it[0]); line = line.replace(it[0], it[1]) } }
+        line.replace('Oculus', 'Iris').replace('import javax.annotation.Nullable;', 'import org.jetbrains.annotations.Nullable;')
+    }
+    def ported = { String set ->
+        def ours = ["$rootDir/common/$set/java".toString(), "$projectDir/$set/java".toString()]
+        tasks.register("${set}Ported", Sync) {
+            inputs.property 'swaps', swaps.toString()
+            into layout.buildDirectory.dir("ported/$set")
+            from(new File(theirs, "$set/java")) {
+                filteringCharset = 'UTF-8'
+                filter(port)
+                exclude { file -> !file.directory && (ours.any { new File(it, file.path).isFile() } || (file.name - '.java') in unused) }
+            }
+            from(ours) { filteringCharset = 'UTF-8'; if (old) filter { it.replace('screens.options.OptionsScreen', 'screens.OptionsScreen') } }
+            if (set == 'main') doLast { def left = swaps.collect { it[0] } - used - 'game.options.keyUse.getKey()'; if (left) throw new GradleException("no longer in the code of $game: $left") }
+        }
+    }
+
+    version = "$game-0.1.2+test5"
+    base { archivesName = 'uranium-fabric' }
+
+    sourceSets {
+        main { java.srcDirs = [ported('main')]; resources.srcDirs = [new File(theirs, 'main/resources'), "$rootDir/common/main/resources", "$projectDir/main/resources"] }
+        test { java.srcDirs = [ported('test')]; resources.srcDirs = ["$rootDir/common/test/resources"] }
+    }
+
+    loom {
+        accessWidenerPath = file('main/resources/uranium.accesswidener')
+        mixin { add(sourceSets.main, 'uranium.refmap.json'); add(sourceSets.test, 'uranium_selftest.refmap.json') }
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:$game"
+        mappings loom.officialMojangMappings()
+        modImplementation 'net.fabricmc:fabric-loader:0.16.14'
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${old ? '0.92.2+1.20.1' : '0.102.0+1.21.1'}"
+    }
+
+    processResources {
+        def include = { new File(theirs, "main/resources/assets/uranium/shaders/include/${it}.glsl").text }
+        def look = include('look').replace('#version 150', '')
+        def land = include('distant_land').replace('#moj_import <uranium:look.glsl>', look).replace('#moj_import <uranium:land_paint.glsl>', include('land_paint'))
+        exclude 'META-INF/**', 'pack.mcmeta', '**/include/look.glsl', '**/include/distant_land.glsl'
+        filesMatching('assets/uranium/shaders/core/*.fsh') {
+            filter { it == '#moj_import <uranium:look.glsl>' ? look : it == '#moj_import <uranium:distant_land.glsl>' ? land : it }
+        }
+        filesMatching('uranium.client.mixins.json') { filter { line -> unused.any { line.contains(".$it\"") } ? '' : line } }
+        filesMatching('fabric.mod.json') { expand(game: game, java: old ? 17 : 21) }
+        inputs.property 'land', land
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = old ? 17 : 21
+        options.compilerArgs += ['-Xmaxerrs', '1000']
+    }
+
+    // A second mod that tests the first one in the real game, see selftest.ps1
+    def selftest = tasks.register('selftestJar', Jar) {
+        archiveClassifier = 'selftest-named'
+        destinationDirectory = layout.buildDirectory.dir('devlibs')
+        from sourceSets.test.output
+    }
+    tasks.register('remapSelftest', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn selftest
+        inputFile = selftest.flatMap { it.archiveFile }
+        classpath.from(sourceSets.test.compileClasspath)
+        archiveClassifier = 'selftest'
+        addNestedDependencies = false
+    }
+    assemble.dependsOn 'remapSelftest'
+}

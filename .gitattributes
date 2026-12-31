@@ -1,4 +1,4 @@
 * text=auto eol=lf
-
-# It goes into the jar with the line endings it has.
-/resources/META-INF/MANIFEST.MF -text
+*.ps1 text eol=crlf
+*.png binary
+*.ogg binary
