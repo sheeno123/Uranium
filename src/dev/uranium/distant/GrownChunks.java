@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
  * the same list to the block. The oldest ones go first, and what is gone grows again.
  */
 final class GrownChunks {
-   private static final long MOST_BYTES = Math.clamp(Long.getLong("uranium.distant.chunks_mb", 8L), 0L, 256L) << 20;
+   /** 64 MB where Java may use 4 GB. With 8 MB every second chunk grew twice while a world was loading. */
+   private static final long MOST_BYTES = Math.clamp(Long.getLong("uranium.distant.chunks_mb", Math.clamp(Runtime.getRuntime().maxMemory() >> 26, 8L, 64L)), 0L, 256L) << 20;
    private final Map<Long, GrownChunks.Row> known = new LinkedHashMap<>(16, 0.75F, true);
    private long bytes;
    private long taken;
