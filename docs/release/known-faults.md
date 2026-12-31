@@ -3,8 +3,8 @@
 State: 0.1.2+test17e, 30 December 2026. Uranium is a test version. If a world is important to you, make a copy first, as with every mod.
 
 **In the picture**
-- Right after joining, distant trees are guessed first and then replaced by the real ones. You can see them change.
-- With Fixed Trees, so in new worlds, distant land shows guessed trees first and swaps them for the real ones. On an older processor that can take minutes, and until then a crown can be cut off where guessed and real trees meet.
+- Joining a single player world takes longer, by a minute at most, because the loading screen stays until distant land is there. The switch `distant.loading` turns that off.
+- With Fixed Trees, so in new worlds, distant trees are the real ones up to about 2,200 blocks away. Further away they can stand elsewhere, and change once when you come closer.
 - With Ultra or Ultra Trees, distant land within 1,024 blocks stands bare until its real trees are there. After a teleport to new land that took about 5 seconds for the closest 256 blocks on a fast processor and about 12 with 4 cores, further away half a minute or more. During that time a tree can be cut off at the edge of the loaded chunks, or leaves hang in the air there.
 - If you fly faster than your computer can follow, Ultra Trees rest: trees are guessed as usual, until you have stood still for a few seconds.
 - With Ultra Trees in a fast flight, trees in a few places far away can vanish for a while when the land there gets finer or coarser. We saw it in simulated flights, not in the last games.
@@ -33,7 +33,7 @@ State: 0.1.2+test17e, 30 December 2026. Uranium is a test version. If a world is
 - A horse, boat or anything else you ride can vanish under you in very fast flight.
 
 **Doesn't work together**
-- Iris isn't supported.
+- While a shader pack of Iris is on, distant land is hidden.
 
 **On unless you switch it off:** Fixed Trees. It only works in worlds you make with this version or later, or made with it switched on in an earlier version, and it needs no restart for that. New chunks take 10 to 14 percent longer in them, and distant land about one and a half times as long. In fast flight the slowest frames were up to a quarter slower on a laptop, and no slower on a faster PC. Leave it on for such a world: with it off, new land there grows as in Minecraft, and distant land can show trees that aren't there.
 
